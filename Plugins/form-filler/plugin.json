@@ -1,0 +1,30 @@
+{
+  "id": "form-filler",
+  "name": "Form Filler",
+  "version": "0.1.0",
+  "apiVersion": "0.1",
+  "entrypoint": "index.js",
+  "permissions": [
+    "read_current_app",
+    "read_accessibility_tree",
+    "set_text_fields"
+  ],
+  "tools": [
+    {
+      "name": "preview_form_fill",
+      "description": "Prepare a field-by-field form fill plan from visible editable controls.",
+      "requiresConfirmation": false,
+      "inputSchema": {
+        "profileId": "string"
+      }
+    },
+    {
+      "name": "apply_form_fill",
+      "description": "Apply a previously previewed form fill plan to visible editable controls.",
+      "requiresConfirmation": true,
+      "inputSchema": {
+        "planId": "string"
+      }
+    }
+  ]
+}

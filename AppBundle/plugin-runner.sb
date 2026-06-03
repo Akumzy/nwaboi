@@ -1,0 +1,15 @@
+(version 1)
+
+; NwaboiPluginRunner is a narrow JSON policy process. It reads one request
+; from stdin and writes one decision to stdout. Keep this profile focused:
+; no network, no broad filesystem writes, and only enough reads to launch the
+; signed runner and system libraries.
+
+; Start from normal launch permissions so the Swift runtime can initialize,
+; then remove the two risky capabilities a plugin runner should not have by
+; default: network access and filesystem mutation.
+(allow default)
+(deny network*)
+(deny file-write*)
+(allow file-write*
+  (literal "/dev/null"))
