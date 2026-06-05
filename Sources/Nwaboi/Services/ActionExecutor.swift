@@ -595,7 +595,7 @@ final class ActionExecutor {
     }
 
     private func pressKeys(_ keys: [String]) -> Bool {
-        let normalizedKeys = keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let normalizedKeys = keys.map(normalizedKeyName)
         var nonModifierKeys: [String] = []
 
         for key in normalizedKeys {
@@ -617,7 +617,7 @@ final class ActionExecutor {
     private func eventFlags(from keys: [String]) -> CGEventFlags {
         var flags = CGEventFlags()
 
-        for key in keys.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }) {
+        for key in keys.map(normalizedKeyName) {
             switch key {
             case "command", "cmd", "meta", "super":
                 flags.insert(.maskCommand)
@@ -633,6 +633,15 @@ final class ActionExecutor {
         }
 
         return flags
+    }
+
+    private func normalizedKeyName(_ key: String) -> String {
+        key
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: " ", with: "")
     }
 
     private func isModifierKey(_ key: String) -> Bool {

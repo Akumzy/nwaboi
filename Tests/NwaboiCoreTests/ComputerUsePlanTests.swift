@@ -74,6 +74,21 @@ import Testing
     #expect(tiny?.deltaY == 0)
 }
 
+@Test func computerUsePlanParserAcceptsSnakeCaseScrollDeltas() throws {
+    let plan = try ComputerUsePlanParser.parse("""
+    {
+      "status": "act",
+      "actions": [
+        {"type": "scroll", "x": 100, "y": 200, "scroll_x": 12, "scroll_y": -240}
+      ]
+    }
+    """)
+
+    #expect(plan.actions == [
+        ComputerUseAction(type: .scroll, x: 100, y: 200, deltaX: 12, deltaY: -240)
+    ])
+}
+
 @Test func computerUseActionSequencerKeepsBatchWithoutScreenshot() {
     let actions = [
         ComputerUseAction(type: .click, x: 100, y: 200),

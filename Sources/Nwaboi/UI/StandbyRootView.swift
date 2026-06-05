@@ -37,6 +37,9 @@ struct StandbyRootView: View {
         .sheet(isPresented: $isShowingSettings) {
             SettingsSheet(model: model)
         }
+        .onChange(of: model.settingsPresentationRequest) { _, _ in
+            isShowingSettings = true
+        }
     }
 
     private var header: some View {
@@ -48,7 +51,7 @@ struct StandbyRootView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Nwaboi")
                     .font(.headline)
-                Text(model.targetApplicationName)
+                Text("\(model.activeChatTitle) · \(model.targetApplicationName)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -72,31 +75,54 @@ struct StandbyRootView: View {
             .help(model.formFillerIsApproved ? "Preview form fill" : "Approve Form Filler in Settings")
             .disabled(model.isBusy)
 
-            Button {
-                model.exportThread()
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-            }
-            .help("Export thread")
-
-            Button {
-                model.reloadSettingsForm()
-                isShowingSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .help("Settings")
-
-            Button {
-                model.quit()
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .help("Quit")
+            chatMenu
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    private var chatMenu: some View {
+        Menu {
+            Button {
+                model.startNewChat()
+            } label: {
+                Label("New Chat", systemImage: "plus.message")
+            }
+
+            Menu {
+                if model.chatSessions.isEmpty {
+                    Text("No previous chats")
+                } else {
+                    ForEach(model.chatSessions) { session in
+                        Button {
+                            model.openChatSession(id: session.id)
+                        } label: {
+                            Label(session.menuTitle, systemImage: session.id == model.activeChatSessionID ? "checkmark.message" : "message")
+                        }
+                    }
+                }
+            } label: {
+                Label("Chat History", systemImage: "clock.arrow.circlepath")
+            }
+
+            Divider()
+
+            Button {
+                model.exportThread()
+            } label: {
+                Label("Export Thread", systemImage: "square.and.arrow.up")
+            }
+
+            Button {
+                model.requestSettingsPresentation()
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .help("Chat menu")
     }
 
     private var permissionStrip: some View {
@@ -235,14 +261,40 @@ struct StandbyRootView: View {
     }
 
     private var messageList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                ForEach(model.messages) { message in
-                    MessageBubble(message: message)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    ForEach(model.messages) { message in
+                        MessageBubble(message: message)
+                    }
+
+                    Color.clear
+                        .frame(height: 1)
+                        .id("message-bottom")
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear {
+                scrollToLatestMessage(proxy)
+            }
+            .onChange(of: messageScrollToken) { _, _ in
+                scrollToLatestMessage(proxy)
+            }
+        }
+    }
+
+    private var messageScrollToken: String {
+        model.messages
+            .map { "\($0.id.uuidString):\($0.text.count)" }
+            .joined(separator: "|")
+    }
+
+    private func scrollToLatestMessage(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.18)) {
+                proxy.scrollTo("message-bottom", anchor: .bottom)
+            }
         }
     }
 

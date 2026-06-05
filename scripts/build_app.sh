@@ -25,6 +25,9 @@ if [[ -f "$RUNNER_BINARY_PATH" ]]; then
   cp "$RUNNER_BINARY_PATH" "$MACOS_DIR/NwaboiPluginRunner"
 fi
 cp "$ROOT_DIR/AppBundle/Info.plist" "$CONTENTS_DIR/Info.plist"
+if [[ -f "$ROOT_DIR/AppBundle/Nwaboi.icns" ]]; then
+  cp "$ROOT_DIR/AppBundle/Nwaboi.icns" "$RESOURCES_DIR/Nwaboi.icns"
+fi
 cp "$ROOT_DIR/AppBundle/plugin-runner.sb" "$RESOURCES_DIR/plugin-runner.sb"
 if [[ -d "$ROOT_DIR/Plugins" ]]; then
   cp -R "$ROOT_DIR/Plugins" "$RESOURCES_DIR/Plugins"

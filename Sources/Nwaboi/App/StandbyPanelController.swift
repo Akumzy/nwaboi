@@ -34,7 +34,11 @@ final class StandbyPanelController {
         }
     }
 
-    private func show(relativeTo button: NSStatusBarButton?) {
+    var isVisible: Bool {
+        panel.isVisible
+    }
+
+    func show(relativeTo button: NSStatusBarButton?) {
         position(relativeTo: button)
         panel.orderFrontRegardless()
         NSApp.activate()

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Nwaboi app icon</title>
+  <desc id="desc">A macOS app icon for Nwaboi with a viewport frame and an N-shaped signal monogram.</desc>
+  <defs>
+    <linearGradient id="appSurface" x1="148" y1="80" x2="876" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBFCF8"/>
+      <stop offset="0.5" stop-color="#EEF5F0"/>
+      <stop offset="1" stop-color="#DDEEEA"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="358" y1="646" x2="666" y2="346" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B8E87"/>
+      <stop offset="1" stop-color="#49C86D"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(736 214) rotate(127) scale(636 626)">
+      <stop offset="0" stop-color="#97F08D" stop-opacity="0.28"/>
+      <stop offset="0.47" stop-color="#44C6B6" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="surfaceShadow" x="50" y="42" width="924" height="952" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="32" stdDeviation="36" flood-color="#163D3A" flood-opacity="0.2"/>
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#163D3A" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect x="88" y="72" width="848" height="864" rx="224" fill="url(#appSurface)" filter="url(#surfaceShadow)"/>
+  <rect x="88" y="72" width="848" height="864" rx="224" fill="url(#ambient)"/>
+  <rect x="124" y="108" width="776" height="792" rx="188" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="6"/>
+  <path d="M310 332h-56v-80h172v56h-60v84h-56v-60Z" fill="#142322"/>
+  <path d="M660 252h112v80h-56v60h-56V252Z" fill="#142322"/>
+  <path d="M254 692h56v-60h56v84h60v56H254v-80Z" fill="#142322"/>
+  <path d="M716 632v60h56v80H600v-56h60v-84h56Z" fill="#142322"/>
+  <rect x="326" y="348" width="92" height="332" rx="46" fill="#142322"/>
+  <rect x="606" y="348" width="92" height="332" rx="46" fill="#142322"/>
+  <path d="M376 636 646 388" fill="none" stroke="url(#signal)" stroke-width="100" stroke-linecap="round"/>
+  <circle cx="658" cy="380" r="34" fill="#7AEB80"/>
+  <circle cx="658" cy="380" r="14" fill="#F7FFF4"/>
+</svg>

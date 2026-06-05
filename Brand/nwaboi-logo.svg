@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">Nwaboi logo</title>
+  <desc id="desc">Nwaboi logo lockup with a focused viewport mark and wordmark.</desc>
+  <defs>
+    <linearGradient id="appSurface" x1="56" y1="44" x2="276" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBFCF8"/>
+      <stop offset="0.52" stop-color="#EEF5F0"/>
+      <stop offset="1" stop-color="#DDEEEA"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="118" y1="204" x2="202" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B8E87"/>
+      <stop offset="1" stop-color="#49C86D"/>
+    </linearGradient>
+    <filter id="surfaceShadow" x="18" y="16" width="284" height="292" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#163D3A" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="3" flood-color="#163D3A" flood-opacity="0.1"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="320" fill="#FFFFFF"/>
+  <g>
+    <rect x="48" y="40" width="224" height="232" rx="58" fill="url(#appSurface)" filter="url(#surfaceShadow)"/>
+    <rect x="57" y="49" width="206" height="214" rx="50" fill="none" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="2"/>
+    <path d="M106 111H91V90h46v15h-16v22h-15v-16Z" fill="#142322"/>
+    <path d="M199 90h30v21h-15v16h-15V90Z" fill="#142322"/>
+    <path d="M91 201h15v-16h15v22h16v15H91v-21Z" fill="#142322"/>
+    <path d="M214 185v16h15v21h-46v-15h16v-22h15Z" fill="#142322"/>
+    <rect x="111" y="115" width="25" height="90" rx="12.5" fill="#142322"/>
+    <rect x="185" y="115" width="25" height="90" rx="12.5" fill="#142322"/>
+    <path d="M124 193 196 127" fill="none" stroke="url(#signal)" stroke-width="27" stroke-linecap="round"/>
+    <circle cx="199" cy="125" r="9" fill="#7AEB80"/>
+    <circle cx="199" cy="125" r="4" fill="#F7FFF4"/>
+  </g>
+  <text x="336" y="196" fill="#142322" font-family="Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="118" font-weight="750" letter-spacing="0">Nwaboi</text>
+</svg>

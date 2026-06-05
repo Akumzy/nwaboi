@@ -8,6 +8,8 @@
 	<string>Nwaboi</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.nwaboi.desktop</string>
+	<key>CFBundleIconFile</key>
+	<string>Nwaboi.icns</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

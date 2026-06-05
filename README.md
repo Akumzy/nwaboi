@@ -1,5 +1,7 @@
 # Nwaboi
 
+![Nwaboi logo](Brand/nwaboi-logo.svg)
+
 Nwaboi is a macOS-first standby assistant prototype. It runs as a menu-bar app, opens a floating assistant panel, reads the current app/window through macOS Accessibility APIs, captures the screen through ScreenCaptureKit, can send requested screen context to OpenAI when configured, and can use native computer-control actions to left/right/middle-click, type, scroll, drag, and observe the screen again.
 
 ## Current MVP

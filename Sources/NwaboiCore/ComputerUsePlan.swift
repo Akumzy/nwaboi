@@ -91,6 +91,8 @@ public struct ComputerUseAction: Codable, Equatable, Sendable {
         case deltaY = "delta_y"
         case scrollX
         case scrollY
+        case scrollSnakeX = "scroll_x"
+        case scrollSnakeY = "scroll_y"
         case durationMS = "duration_ms"
         case path
     }
@@ -135,8 +137,10 @@ public struct ComputerUseAction: Codable, Equatable, Sendable {
             .filter { $0.isEmpty == false }
         self.deltaX = try container.decodeIfPresent(Double.self, forKey: .deltaX)
             ?? container.decodeIfPresent(Double.self, forKey: .scrollX)
+            ?? container.decodeIfPresent(Double.self, forKey: .scrollSnakeX)
         self.deltaY = try container.decodeIfPresent(Double.self, forKey: .deltaY)
             ?? container.decodeIfPresent(Double.self, forKey: .scrollY)
+            ?? container.decodeIfPresent(Double.self, forKey: .scrollSnakeY)
         self.durationMS = try container.decodeIfPresent(Int.self, forKey: .durationMS)
         self.path = try container.decodeIfPresent([ComputerUsePoint].self, forKey: .path) ?? []
     }

@@ -57,6 +57,13 @@ private struct PendingNativeComputerUseConfirmation {
     let targetAppName: String?
 }
 
+private struct PendingNativeComputerUseContinuation {
+    let originalRequest: String
+    let response: NativeComputerUseResponse
+    let targetProcessIdentifier: pid_t
+    let targetAppName: String?
+}
+
 private struct FieldCandidate {
     let element: AXUIElement
     let label: String
@@ -261,6 +268,9 @@ final class AppModel: ObservableObject {
     @Published var targetApplicationName = "No target"
     @Published var prompt = ""
     @Published var messages: [ChatMessage] = []
+    @Published var chatSessions: [ChatSession] = []
+    @Published var activeChatSessionID: UUID?
+    @Published var settingsPresentationRequest = 0
     @Published var isBusy = false
     @Published var formPlan: FormFillPlan?
     @Published var loadedPlugins: [PluginManifest] = []
@@ -295,6 +305,7 @@ final class AppModel: ObservableObject {
     private let supportBundleExporter = SupportBundleExporter()
     private let keychainStore = KeychainStore()
     private let profileStore = UserProfileStore()
+    private let chatHistoryStore = ChatHistoryStore()
     private lazy var openAIClient = OpenAIClient(configuration: AppConfiguration.load())
     private lazy var formFiller = FormFiller(accessibilityReader: accessibilityReader, actionExecutor: actionExecutor)
     private lazy var agentRuntime = AgentRuntime(
@@ -315,11 +326,10 @@ final class AppModel: ObservableObject {
     private var retryableTextFill: RetryableTextFill?
     private var pendingComputerUsePrompt: String?
     private var pendingNativeComputerUseConfirmation: PendingNativeComputerUseConfirmation?
+    private var pendingNativeComputerUseContinuation: PendingNativeComputerUseContinuation?
 
     init() {
-        messages = [
-            ChatMessage(role: .assistant, text: "Nwaboi is standing by.")
-        ]
+        messages = Self.emptyChatMessages()
     }
 
     func bootstrap() async {
@@ -333,6 +343,7 @@ final class AppModel: ObservableObject {
         reloadPluginApprovals()
         captureStatus.intelligenceMode = openAIClient.isConfigured ? .openAI(model: openAIClient.model) : .localFallback
         loadPersistedAppState()
+        loadChatHistory()
         reloadSettingsForm()
         pruneDiagnosticsLog()
         pruneAuditLog()
@@ -342,6 +353,15 @@ final class AppModel: ObservableObject {
             "approvedPlugins": "\(approvedPluginIDs.count)",
             "aiConfigured": openAIClient.isConfigured ? "true" : "false"
         ])
+    }
+
+    var activeChatTitle: String {
+        activeChatSession?.menuTitle ?? "New chat"
+    }
+
+    var activeChatSession: ChatSession? {
+        guard let activeChatSessionID else { return nil }
+        return chatSessions.first { $0.id == activeChatSessionID }
     }
 
     private func loadPlugins() {
@@ -609,7 +629,44 @@ final class AppModel: ObservableObject {
         pendingActionPlan = nil
     }
 
+    func startNewChat() {
+        saveCurrentChatSession()
+        clearPendingActionState()
+        pendingComputerUsePrompt = nil
+        pendingNativeComputerUseConfirmation = nil
+        pendingNativeComputerUseContinuation = nil
+        prompt = ""
+
+        let session = ChatSession(title: "New chat", messages: Self.emptyChatMessages())
+        activeChatSessionID = session.id
+        messages = session.messages
+        upsertChatSession(session)
+        persistChatHistory()
+    }
+
+    func openChatSession(id: UUID) {
+        saveCurrentChatSession()
+        guard let session = chatSessions.first(where: { $0.id == id }) else {
+            return
+        }
+
+        clearPendingActionState()
+        pendingComputerUsePrompt = nil
+        pendingNativeComputerUseConfirmation = nil
+        pendingNativeComputerUseContinuation = nil
+        prompt = ""
+        activeChatSessionID = session.id
+        messages = session.messages.isEmpty ? Self.emptyChatMessages() : session.messages
+        UserDefaults.standard.set(session.id.uuidString, forKey: Self.activeChatSessionDefaultsKey)
+    }
+
+    func requestSettingsPresentation() {
+        reloadSettingsForm()
+        settingsPresentationRequest += 1
+    }
+
     func quit() {
+        saveCurrentChatSession()
         NSApp.terminate(nil)
     }
 
@@ -920,9 +977,11 @@ final class AppModel: ObservableObject {
             try pluginApprovalStore.removeAll()
             try trustedPluginPublisherStore.removeAll()
             try profileStore.removeAll()
+            try chatHistoryStore.removeAll()
             UserDefaults.standard.removeObject(forKey: "supportUploadEndpoint")
             UserDefaults.standard.removeObject(forKey: "openAIConversationID")
             UserDefaults.standard.removeObject(forKey: "openAIComputerModel")
+            UserDefaults.standard.removeObject(forKey: Self.activeChatSessionDefaultsKey)
             openAIClient.resetConversation()
 
             auditEntries = []
@@ -944,7 +1003,12 @@ final class AppModel: ObservableObject {
             rememberedTaskIntent = nil
             pendingComputerUsePrompt = nil
             pendingNativeComputerUseConfirmation = nil
+            pendingNativeComputerUseContinuation = nil
             pendingActionPlan = nil
+            let session = ChatSession(title: "New chat", messages: Self.emptyChatMessages())
+            activeChatSessionID = session.id
+            chatSessions = [session]
+            messages = session.messages
             approvedPluginIDs = []
             trustedPluginPublishers = []
             sessionHealthSummary = "Session health: reset"
@@ -960,6 +1024,11 @@ final class AppModel: ObservableObject {
 
         if isRetryText(lowercased) {
             retryLastTextFill()
+            return
+        }
+
+        if shouldUseComputerForScreenQuestion(lowercased) {
+            await runComputerUseTask(requestText: text)
             return
         }
 
@@ -992,7 +1061,10 @@ final class AppModel: ObservableObject {
     }
 
     private func handlePendingComputerUseFollowUp(_ text: String) async -> Bool {
-        guard pendingComputerUsePrompt != nil || pendingNativeComputerUseConfirmation != nil else {
+        guard pendingComputerUsePrompt != nil
+            || pendingNativeComputerUseConfirmation != nil
+            || pendingNativeComputerUseContinuation != nil
+        else {
             return false
         }
 
@@ -1000,6 +1072,7 @@ final class AppModel: ObservableObject {
         if ["cancel", "stop", "never mind", "nevermind", "no"].contains(normalized) {
             pendingComputerUsePrompt = nil
             pendingNativeComputerUseConfirmation = nil
+            pendingNativeComputerUseContinuation = nil
             appendAssistant("Cancelled the pending computer-use task.")
             return true
         }
@@ -1008,13 +1081,27 @@ final class AppModel: ObservableObject {
            isDirectComputerUseConfirmation(normalized) {
             pendingComputerUsePrompt = nil
             pendingNativeComputerUseConfirmation = nil
+            pendingNativeComputerUseContinuation = nil
             await continueConfirmedNativeComputerUse(pendingNative)
             return true
         }
 
-        let pending = pendingNativeComputerUseConfirmation?.originalRequest ?? pendingComputerUsePrompt ?? text
+        if let pendingNative = pendingNativeComputerUseContinuation,
+           isDirectComputerUseConfirmation(normalized) {
+            pendingComputerUsePrompt = nil
+            pendingNativeComputerUseConfirmation = nil
+            pendingNativeComputerUseContinuation = nil
+            await continuePendingNativeComputerUse(pendingNative)
+            return true
+        }
+
+        let pending = pendingNativeComputerUseConfirmation?.originalRequest
+            ?? pendingNativeComputerUseContinuation?.originalRequest
+            ?? pendingComputerUsePrompt
+            ?? text
         pendingComputerUsePrompt = nil
         pendingNativeComputerUseConfirmation = nil
+        pendingNativeComputerUseContinuation = nil
         await runComputerUseTask(requestText: """
         Original task:
         \(pending)
@@ -1033,6 +1120,34 @@ final class AppModel: ObservableObject {
             || text == "run again"
             || text == "do it again"
             || text == "attempt again"
+    }
+
+    private func shouldUseComputerForScreenQuestion(_ lowercased: String) -> Bool {
+        guard openAIClient.isConfigured else {
+            return false
+        }
+
+        let text = lowercased.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isQuestion = text.hasPrefix("what ")
+            || text.hasPrefix("who ")
+            || text.hasPrefix("which ")
+            || text.hasPrefix("where ")
+            || text.hasPrefix("show ")
+            || text.hasPrefix("read ")
+
+        guard isQuestion else {
+            return false
+        }
+
+        return text.contains(" row")
+            || text.contains(" table")
+            || text.contains(" form")
+            || text.contains(" field")
+            || text.contains(" on this page")
+            || text.contains(" on the page")
+            || text.contains(" current page")
+            || text.contains("full name")
+            || text.contains("visible")
     }
 
     private func handle(_ command: FillCommand) async {
@@ -1286,6 +1401,7 @@ final class AppModel: ObservableObject {
                 switch result.plan.status {
                 case .ask:
                     pendingComputerUsePrompt = requestText
+                    pendingNativeComputerUseContinuation = nil
                     appendAssistant(result.plan.message ?? "I need one clarification before I can do that.")
                     return
                 case .done:
@@ -1302,6 +1418,7 @@ final class AppModel: ObservableObject {
 
                     if result.plan.risk == .high {
                         pendingComputerUsePrompt = requestText
+                        pendingNativeComputerUseContinuation = nil
                         let summary = result.plan.summary ?? "This action may be high risk."
                         appendAssistant("\(summary) Confirm before I continue.")
                         return
@@ -1368,6 +1485,8 @@ final class AppModel: ObservableObject {
             }
         }
 
+        pendingComputerUsePrompt = requestText
+        pendingNativeComputerUseContinuation = nil
         appendAssistant("I reached the action limit after \(executedActionCount) step\(executedActionCount == 1 ? "" : "s"). Ask me to continue if the task is not finished.")
     }
 
@@ -1442,6 +1561,27 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func continuePendingNativeComputerUse(_ pending: PendingNativeComputerUseContinuation) async {
+        guard openAIClient.isConfigured else {
+            appendAssistant("General computer control needs OpenAI configured. Add an API key in Settings, then ask again.")
+            return
+        }
+
+        guard let target = NSRunningApplication(processIdentifier: pending.targetProcessIdentifier) else {
+            appendAssistant("I cannot continue because \(pending.targetAppName ?? "the target app") is no longer running.")
+            return
+        }
+
+        appendAssistant("Continuing native computer control, then checking the screen.")
+        _ = await runNativeComputerUseLoop(
+            requestText: pending.originalRequest,
+            initialResponse: pending.response,
+            target: target,
+            initialExecutedActionCount: 0,
+            announceFirstAction: false
+        )
+    }
+
     private func runNativeComputerUseLoop(
         requestText: String,
         initialResponse: NativeComputerUseResponse,
@@ -1455,12 +1595,14 @@ final class AppModel: ObservableObject {
 
         for iteration in 1...maxTurns {
             guard let call = response.calls.first else {
+                pendingNativeComputerUseContinuation = nil
                 appendAssistant(response.outputText ?? (executedActionCount > 0 ? "Done." : "The native computer-use planner did not request any action."))
                 return true
             }
 
             if call.pendingSafetyChecks.isEmpty == false {
                 pendingComputerUsePrompt = nil
+                pendingNativeComputerUseContinuation = nil
                 pendingNativeComputerUseConfirmation = PendingNativeComputerUseConfirmation(
                     originalRequest: requestText,
                     previousResponseID: response.responseID,
@@ -1475,6 +1617,7 @@ final class AppModel: ObservableObject {
             }
 
             guard call.actions.isEmpty == false else {
+                pendingNativeComputerUseContinuation = nil
                 appendAssistant("The native computer-use model returned an empty action batch.")
                 return true
             }
@@ -1547,7 +1690,43 @@ final class AppModel: ObservableObject {
             }
         }
 
-        appendAssistant("Native computer control reached the action limit after \(executedActionCount) step\(executedActionCount == 1 ? "" : "s"). Ask me to continue if the task is not finished.")
+        if let call = response.calls.first {
+            if call.pendingSafetyChecks.isEmpty == false {
+                pendingComputerUsePrompt = nil
+                pendingNativeComputerUseContinuation = nil
+                pendingNativeComputerUseConfirmation = PendingNativeComputerUseConfirmation(
+                    originalRequest: requestText,
+                    previousResponseID: response.responseID,
+                    callID: call.callID,
+                    safetyChecks: call.pendingSafetyChecks,
+                    targetProcessIdentifier: target.processIdentifier,
+                    targetAppName: target.localizedName ?? target.bundleIdentifier
+                )
+                let checks = call.pendingSafetyChecks.map { $0.message }.filter { $0.isEmpty == false }
+                appendAssistant("Native computer control paused for confirmation after \(executedActionCount) step\(executedActionCount == 1 ? "" : "s"). \(checks.first ?? "The computer-use model raised a safety check.") Reply yes to continue, cancel to stop, or tell me what to change.")
+                return true
+            }
+
+            guard call.actions.isEmpty == false else {
+                pendingNativeComputerUseContinuation = nil
+                appendAssistant("The native computer-use model returned an empty action batch after \(executedActionCount) step\(executedActionCount == 1 ? "" : "s").")
+                return true
+            }
+
+            pendingComputerUsePrompt = nil
+            pendingNativeComputerUseConfirmation = nil
+            pendingNativeComputerUseContinuation = PendingNativeComputerUseContinuation(
+                originalRequest: requestText,
+                response: response,
+                targetProcessIdentifier: target.processIdentifier,
+                targetAppName: target.localizedName ?? target.bundleIdentifier
+            )
+            appendAssistant("Native computer control paused at the action limit after \(executedActionCount) step\(executedActionCount == 1 ? "" : "s"). Reply continue to resume the same task, cancel to stop, or tell me what to change.")
+            return true
+        }
+
+        pendingNativeComputerUseContinuation = nil
+        appendAssistant(response.outputText ?? (executedActionCount > 0 ? "Done." : "The native computer-use planner did not request any more actions."))
         return true
     }
 
@@ -2166,8 +2345,18 @@ final class AppModel: ObservableObject {
             return nil
         }
 
-        let numericPattern = #"(?<!\d)(\d+)(?:st|nd|rd|th)?\s+(?:visible\s+)?(?:value|e-?mail|e-?mail\s+address|phone|mobile|telephone|url|website|link)\b"#
+        let numericPattern = #"(?<!\d)(\d+)(?:st|nd|rd|th)?(?:\s+(?:visible|row|line|table|list|entry|record|address))*\s+(?:value|e-?mail|e-?mail\s+address|phone|mobile|telephone|url|website|link)\b"#
         if let regex = try? NSRegularExpression(pattern: numericPattern, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: lowercased, range: NSRange(lowercased.startIndex..<lowercased.endIndex, in: lowercased)),
+           match.numberOfRanges > 1,
+           let range = Range(match.range(at: 1), in: lowercased),
+           let value = Int(lowercased[range]),
+           value > 0 {
+            return value
+        }
+
+        let rowAfterValuePattern = #"(?:value|e-?mail|e-?mail\s+address|phone|mobile|telephone|url|website|link)\D{0,32}(?<!\d)(\d+)(?:st|nd|rd|th)?\s+(?:row|line|entry|record)\b"#
+        if let regex = try? NSRegularExpression(pattern: rowAfterValuePattern, options: [.caseInsensitive]),
            let match = regex.firstMatch(in: lowercased, range: NSRange(lowercased.startIndex..<lowercased.endIndex, in: lowercased)),
            match.numberOfRanges > 1,
            let range = Range(match.range(at: 1), in: lowercased),
@@ -2884,14 +3073,106 @@ final class AppModel: ObservableObject {
         refreshPermissions()
     }
 
+    private static let activeChatSessionDefaultsKey = "activeChatSessionID"
+
+    private static func emptyChatMessages() -> [ChatMessage] {
+        [
+            ChatMessage(role: .assistant, text: "Nwaboi is standing by.")
+        ]
+    }
+
+    private func loadChatHistory() {
+        do {
+            let loadedSessions = try chatHistoryStore.load()
+            if loadedSessions.isEmpty {
+                let session = ChatSession(title: "New chat", messages: messages.isEmpty ? Self.emptyChatMessages() : messages)
+                chatSessions = [session]
+                activeChatSessionID = session.id
+                messages = session.messages
+                persistChatHistory()
+                return
+            }
+
+            chatSessions = loadedSessions
+            let savedActiveID = UserDefaults.standard.string(forKey: Self.activeChatSessionDefaultsKey).flatMap(UUID.init(uuidString:))
+            let selectedSession = savedActiveID.flatMap { id in
+                loadedSessions.first { $0.id == id }
+            } ?? loadedSessions.first
+
+            activeChatSessionID = selectedSession?.id
+            messages = selectedSession?.messages.isEmpty == false ? selectedSession?.messages ?? Self.emptyChatMessages() : Self.emptyChatMessages()
+        } catch {
+            diagnostic(.warning, subsystem: "chat", event: "history.load_failed", message: error.localizedDescription)
+            let session = ChatSession(title: "New chat", messages: messages.isEmpty ? Self.emptyChatMessages() : messages)
+            chatSessions = [session]
+            activeChatSessionID = session.id
+            messages = session.messages
+        }
+    }
+
+    private func saveCurrentChatSession() {
+        let now = Date()
+        let sessionID = activeChatSessionID ?? UUID()
+        var session = chatSessions.first(where: { $0.id == sessionID }) ?? ChatSession(
+            id: sessionID,
+            title: title(for: messages),
+            createdAt: now,
+            updatedAt: now,
+            messages: messages
+        )
+        session.title = title(for: messages)
+        session.updatedAt = now
+        session.messages = messages
+        activeChatSessionID = session.id
+        upsertChatSession(session)
+        persistChatHistory()
+    }
+
+    private func upsertChatSession(_ session: ChatSession) {
+        if let index = chatSessions.firstIndex(where: { $0.id == session.id }) {
+            chatSessions[index] = session
+        } else {
+            chatSessions.insert(session, at: 0)
+        }
+
+        chatSessions.sort { $0.updatedAt > $1.updatedAt }
+        UserDefaults.standard.set(session.id.uuidString, forKey: Self.activeChatSessionDefaultsKey)
+    }
+
+    private func persistChatHistory() {
+        do {
+            try chatHistoryStore.save(chatSessions)
+        } catch {
+            diagnostic(.warning, subsystem: "chat", event: "history.save_failed", message: error.localizedDescription)
+        }
+    }
+
+    private func title(for messages: [ChatMessage]) -> String {
+        guard let firstUserMessage = messages.first(where: { $0.role == .user })?.text
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              firstUserMessage.isEmpty == false
+        else {
+            return "New chat"
+        }
+
+        if firstUserMessage.count <= 44 {
+            return firstUserMessage
+        }
+
+        return "\(firstUserMessage.prefix(44))..."
+    }
+
     private func appendUser(_ text: String) {
         messages.append(ChatMessage(role: .user, text: text))
+        saveCurrentChatSession()
     }
 
     @discardableResult
     fileprivate func appendAssistant(_ text: String) -> UUID {
         let message = ChatMessage(role: .assistant, text: text)
         messages.append(message)
+        saveCurrentChatSession()
         return message.id
     }
 
@@ -2903,6 +3184,7 @@ final class AppModel: ObservableObject {
         var updatedMessages = messages
         updatedMessages[index].text = text
         messages = updatedMessages
+        saveCurrentChatSession()
     }
 
     private func providerLabel(_ provider: AgentProvider) -> String {

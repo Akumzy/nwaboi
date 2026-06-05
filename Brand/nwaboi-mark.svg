@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Nwaboi mark</title>
+  <desc id="desc">A rounded square app mark with a focused viewport frame and an N-shaped signal monogram.</desc>
+  <defs>
+    <linearGradient id="appSurface" x1="76" y1="42" x2="436" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBFCF8"/>
+      <stop offset="0.52" stop-color="#EEF5F0"/>
+      <stop offset="1" stop-color="#DDEEEA"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="178" y1="326" x2="334" y2="174" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B8E87"/>
+      <stop offset="1" stop-color="#49C86D"/>
+    </linearGradient>
+    <filter id="surfaceShadow" x="18" y="18" width="476" height="488" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#163D3A" flood-opacity="0.18"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#163D3A" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect x="44" y="36" width="424" height="432" rx="108" fill="url(#appSurface)" filter="url(#surfaceShadow)"/>
+  <rect x="61" y="53" width="390" height="398" rx="94" fill="none" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="3"/>
+  <path d="M154 166h-28v-40h86v28h-30v42h-28v-30Z" fill="#142322"/>
+  <path d="M330 126h56v40h-28v30h-28v-70Z" fill="#142322"/>
+  <path d="M126 346h28v-30h28v42h30v28h-86v-40Z" fill="#142322"/>
+  <path d="M358 316v30h28v40h-86v-28h30v-42h28Z" fill="#142322"/>
+  <rect x="163" y="174" width="46" height="166" rx="23" fill="#142322"/>
+  <rect x="303" y="174" width="46" height="166" rx="23" fill="#142322"/>
+  <path d="M188 318 323 194" fill="none" stroke="url(#signal)" stroke-width="50" stroke-linecap="round"/>
+  <circle cx="329" cy="190" r="17" fill="#7AEB80"/>
+  <circle cx="329" cy="190" r="7" fill="#F7FFF4"/>
+</svg>
